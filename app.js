@@ -201,7 +201,7 @@
     const defaults = {
       webhookUrl: DEFAULT_SHEET_URL,
       sheetUrl: DEFAULT_SHEET_URL,
-      appTitle: 'SAVOCS',
+      appTitle: 'SAVOCS SMADA DEPOK',
       namaLokasi: 'Lapangan Utama Sekolah',
       latitude: -6.393731,
       longitude: 106.849388,
