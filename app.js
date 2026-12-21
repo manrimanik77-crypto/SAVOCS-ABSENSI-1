@@ -29,12 +29,12 @@
       subtitle: 'Pilih sesi Kamis, kelola status massal & tinjau bukti GPS/selfie',
     },
     anggota: {
-      title: 'Data Anggota & PIN',
-      subtitle: 'Kelola daftar nama, kelas, & PIN login anggota',
+      : 'Data Anggota & PIN',
+      sub: 'Kelola daftar nama, kelas, & PIN login anggota',
     },
     setup: {
-      title: 'Pengaturan & Sync',
-      subtitle: 'Webhook Google Sheets, titik GPS geofencing (50 m) & PIN admin',
+      : 'Pengaturan & Sync',
+      sub: 'Webhook Google Sheets, titik GPS geofencing (50 m) & PIN admin',
     },
   };
 
@@ -203,7 +203,7 @@
     const defaults = {
       webhookUrl: DEFAULT_WEBHOOK_URL,
       sheetUrl: DEFAULT_SHEET_URL,
-      appTitle: 'SAVOCS SMADA DEPOK',
+      app: 'SAVOCS SMADA DEPOK',
       namaLokasi: 'Lapangan Utama Sekolah',
       latitude: -6.393731,
       longitude: 106.849388,
@@ -213,7 +213,7 @@
     };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}');
-      const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS' : saved.appTitle;
+      const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS SMADA DEPOK' : saved.appTitle;
       const webhookUrl =
         saved.webhookUrl && saved.webhookUrl.includes('/exec')
           ? saved.webhookUrl
