@@ -199,12 +199,12 @@
   /* ===================== STORAGE ===================== */
   function loadConfig() {
     const defaults = {
-      webhookUrl: '',
+      webhookUrl: DEFAULT_SHEET_URL,
       sheetUrl: DEFAULT_SHEET_URL,
       appTitle: 'SAVOCS',
       namaLokasi: 'Lapangan Utama Sekolah',
-      latitude: -6.200000,
-      longitude: 106.816666,
+      latitude: -6.393731,
+      longitude: 106.849388,
       radiusMax: 50,
       pinAdmin: '123456',
       wajibKamis: true,
@@ -212,7 +212,14 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}');
       const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS' : saved.appTitle;
-      return { ...defaults, ...saved, appTitle: title, sheetUrl: saved.sheetUrl || DEFAULT_SHEET_URL };
+      const webhookUrl = saved.webhookUrl || DEFAULT_SHEET_URL;
+      return {
+        ...defaults,
+        ...saved,
+        appTitle: title,
+        webhookUrl,
+        sheetUrl: saved.sheetUrl || webhookUrl,
+      };
     } catch {
       return defaults;
     }
