@@ -203,7 +203,7 @@
     const defaults = {
       webhookUrl: DEFAULT_WEBHOOK_URL,
       sheetUrl: DEFAULT_SHEET_URL,
-      app: 'SAVOCS SMADA DEPOK',
+      app: 'SAVOCS SMADA DEPOK 26/27',
       namaLokasi: 'Lapangan Utama Sekolah',
       latitude: -6.393731,
       longitude: 106.849388,
@@ -213,7 +213,7 @@
     };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}');
-      const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS SMADA DEPOK' : saved.appTitle;
+      const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS SMADA DEPOK 26/27' : saved.appTitle;
       const webhookUrl =
         saved.webhookUrl && saved.webhookUrl.includes('/exec')
           ? saved.webhookUrl
