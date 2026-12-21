@@ -667,8 +667,8 @@
     // Set default date (today if Thursday or testing allowed, else next Thursday)
     const today = todayISO();
     const defaultDate = isThursday(today) || !state.cfg.wajibKamis ? today : getNextThursday(today);
-    state.portal.tanggal = defaultDate;
-    $('portalTanggal').value = defaultDate;
+    state.portal.tanggal = todayISO();
+    $('portalTanggal').value = todayISO();
     updatePortalSessionCard();
     resetSelfieUI();
     renderGeoStatus();
