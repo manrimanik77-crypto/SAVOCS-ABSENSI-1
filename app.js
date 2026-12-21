@@ -9,8 +9,10 @@
   const STORAGE_DATA_KEY = 'latihanKamis_data_v2';
   const STORAGE_CFG_KEY = 'latihanKamis_cfg_v2';
   const STORAGE_AUTH_KEY = 'latihanKamis_auth_v2';
-  const DEFAULT_SHEET_URL =
+  const DEFAULT_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbw88qwQIu_kOgMt0vqqpi15WmXPveAUOV6F-lkKEOdexFshWyL-chtl3E5KC1mUaYBV_w/exec';
+  const DEFAULT_SHEET_URL =
+    'https://docs.google.com/spreadsheets/d/1rGnB0Uf3GG2ydS7vtgX4SeZIk_Z6yWGn75Muj1-TiP4/edit?gid=688419561#gid=688419561';
   const DEFAULT_JAM = '15.00-17.00 WIB';
 
   const VIEW_META = {
@@ -185,7 +187,7 @@
             tanggal: tgl, nama: a.nama, status: 'Hadir', keterangan: '',
             waktu: `14:${String(52 + (idx % 12)).padStart(2, '0')}:${String((idx * 7) % 60).padStart(2, '0')}`,
             jarak: 8 + ((idx * 3) % 34),
-            koordinat: '-6.200000, 106.816666',
+            koordinat: '-6.393731, 106.849388',
             selfie: '',
             metode: 'Selfie+GPS',
           });
@@ -199,7 +201,7 @@
   /* ===================== STORAGE ===================== */
   function loadConfig() {
     const defaults = {
-      webhookUrl: DEFAULT_SHEET_URL,
+      webhookUrl: DEFAULT_WEBHOOK_URL,
       sheetUrl: DEFAULT_SHEET_URL,
       appTitle: 'SAVOCS SMADA DEPOK',
       namaLokasi: 'Lapangan Utama Sekolah',
@@ -212,13 +214,20 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}');
       const title = !saved.appTitle || saved.appTitle === 'LatihanKamis' ? 'SAVOCS' : saved.appTitle;
-      const webhookUrl = saved.webhookUrl || DEFAULT_SHEET_URL;
+      const webhookUrl =
+        saved.webhookUrl && saved.webhookUrl.includes('/exec')
+          ? saved.webhookUrl
+          : DEFAULT_WEBHOOK_URL;
+      const sheetUrl =
+        saved.sheetUrl && saved.sheetUrl.includes('/spreadsheets/')
+          ? saved.sheetUrl
+          : DEFAULT_SHEET_URL;
       return {
         ...defaults,
         ...saved,
         appTitle: title,
         webhookUrl,
-        sheetUrl: saved.sheetUrl || webhookUrl,
+        sheetUrl,
       };
     } catch {
       return defaults;
@@ -397,7 +406,6 @@
       img.classList.remove('hidden');
       link.classList.add('hidden');
     } else {
-      // Google Drive link
       img.classList.add('hidden');
       link.href = rec.selfie;
       link.classList.remove('hidden');
@@ -448,7 +456,9 @@
       const res = await apiGet('getPublicInfo');
       if (Array.isArray(res.anggota)) state.data.anggota = res.anggota.map((a) => ({ ...a, pin: a.pin || '' }));
       if (Array.isArray(res.program)) state.data.program = res.program;
-      if (res.spreadsheetUrl) state.cfg.sheetUrl = res.spreadsheetUrl;
+      if (res.spreadsheetUrl && res.spreadsheetUrl.includes('/spreadsheets/')) {
+        state.cfg.sheetUrl = res.spreadsheetUrl;
+      }
       applyServerGeo(res.geo);
       state.connected = true;
       saveConfig();
@@ -475,7 +485,9 @@
         program: data.program || [],
         absensi: data.absensi || [],
       };
-      if (data.spreadsheetUrl) state.cfg.sheetUrl = data.spreadsheetUrl;
+      if (data.spreadsheetUrl && data.spreadsheetUrl.includes('/spreadsheets/')) {
+        state.cfg.sheetUrl = data.spreadsheetUrl;
+      }
       applyServerGeo(data.geo);
       state.connected = true;
       saveConfig();
@@ -566,7 +578,6 @@
       return;
     }
 
-    // Admin
     login.classList.add('hidden');
     portal.classList.add('hidden');
     admin.classList.remove('hidden');
@@ -591,7 +602,6 @@
         state.connected = true;
         applyServerGeo(res.geo);
         if (Array.isArray(res.program)) state.data.program = res.program;
-        // Merge member history into local cache
         const others = state.data.absensi.filter((r) => r.nama.toLowerCase() !== res.member.nama.toLowerCase());
         state.data.absensi = others.concat(res.history || []);
         saveAuth({ role: 'member', nama: res.member.nama, kelas: res.member.kelas, pin });
@@ -625,7 +635,9 @@
           program: res.program || [],
           absensi: res.absensi || [],
         };
-        if (res.spreadsheetUrl) state.cfg.sheetUrl = res.spreadsheetUrl;
+        if (res.spreadsheetUrl && res.spreadsheetUrl.includes('/spreadsheets/')) {
+          state.cfg.sheetUrl = res.spreadsheetUrl;
+        }
         applyServerGeo(res.geo);
         state.cfg.pinAdmin = pin;
         state.connected = true;
@@ -656,7 +668,37 @@
     applyAuthView();
   }
 
-  /* ===================== PORTAL ANGGOTA (GPS 50m + SELFIE) ===================== */
+  /* ===================== PORTAL ANGGOTA (HARI INI + GPS 50m + SELFIE) ===================== */
+  function hasMemberSubmittedToday(dateStr) {
+    if (!state.auth || state.auth.role !== 'member') return false;
+    return state.data.absensi.some(
+      (r) => r.tanggal === dateStr && r.nama.toLowerCase() === state.auth.nama.toLowerCase()
+    );
+  }
+
+  function checkMemberAttendanceEligibility(dateStr) {
+    const today = todayISO();
+    if (dateStr !== today) {
+      return {
+        allowed: false,
+        reason: `Absensi anggota hanya dibuka untuk hari ini (${formatIndoDate(today, true)}).`,
+      };
+    }
+    if (state.cfg.wajibKamis && !isThursday(dateStr)) {
+      return {
+        allowed: false,
+        reason: 'Absensi rutin anggota hanya dibuka pada hari Kamis.',
+      };
+    }
+    if (hasMemberSubmittedToday(dateStr)) {
+      return {
+        allowed: false,
+        reason: `Anda sudah mengirim absensi untuk hari ini (${formatIndoDate(dateStr, true)}).`,
+      };
+    }
+    return { allowed: true, reason: '' };
+  }
+
   function initMemberPortal() {
     $('portalMemberName').textContent = state.auth.nama;
     $('portalMemberMeta').textContent = `Kelas ${state.auth.kelas} • Anggota`;
@@ -664,11 +706,13 @@
     $('portalVenueName').textContent = state.cfg.namaLokasi;
     $('btnSimulateGps').classList.toggle('hidden', Boolean(state.cfg.webhookUrl));
 
-    // Set default date (today if Thursday or testing allowed, else next Thursday)
     const today = todayISO();
-    const defaultDate = isThursday(today) || !state.cfg.wajibKamis ? today : getNextThursday(today);
-    state.portal.tanggal = todayISO();
-    $('portalTanggal').value = todayISO();
+    state.portal.tanggal = today;
+    $('portalTanggal').value = today;
+    $('portalTanggal').min = today;
+    $('portalTanggal').max = today;
+    $('portalTanggal').disabled = true;
+
     updatePortalSessionCard();
     resetSelfieUI();
     renderGeoStatus();
@@ -677,24 +721,26 @@
   }
 
   function updatePortalSessionCard() {
-    const tgl = $('portalTanggal').value || state.portal.tanggal;
-    state.portal.tanggal = tgl;
-    const prog = state.data.program.find((p) => p.tanggal === tgl);
-    const thuOk = isThursday(tgl);
+    const today = todayISO();
+    $('portalTanggal').value = today;
+    state.portal.tanggal = today;
+
+    const prog = state.data.program.find((p) => p.tanggal === today);
+    const thuOk = isThursday(today);
 
     $('portalDayBadge').textContent = thuOk
-      ? `Kamis, ${formatIndoDate(tgl, true)} • 15.00–17.00 WIB`
-      : `${getDayName(tgl)}, ${formatIndoDate(tgl, true)} (Di luar Kamis)`;
+      ? `Hari Ini • Kamis, ${formatIndoDate(today, true)} • 15.00–17.00 WIB`
+      : `Hari Ini • ${getDayName(today)}, ${formatIndoDate(today, true)} (Bukan Kamis)`;
 
     if (prog) {
       $('portalSessionTitle').textContent = prog.fokus;
       $('portalSessionMeta').textContent = `${prog.jam || DEFAULT_JAM} WIB${prog.pelatih ? ' • ' + prog.pelatih : ''}`;
     } else {
-      $('portalSessionTitle').textContent = thuOk ? 'Sesi Latihan Rutin Kamis' : 'Tanggal Bukan Hari Kamis';
+      $('portalSessionTitle').textContent = thuOk ? 'Sesi Latihan Rutin Kamis' : 'Bukan Jadwal Kamis';
       $('portalSessionMeta').textContent = thuOk
         ? 'Belum ada catatan fokus materi dari pelatih.'
         : state.cfg.wajibKamis
-          ? 'Absensi rutin hanya dibuka untuk hari Kamis.'
+          ? 'Absensi rutin anggota dikunci khusus hari Kamis.'
           : 'Mode uji coba aktif: absensi di luar hari Kamis diizinkan.';
     }
     updatePortalGuard();
@@ -765,7 +811,6 @@
   }
 
   function simulateInsideLocation() {
-    // Geser ~15 m dari titik lokasi latihan (hanya aktif di Mode Demo)
     const lat = Number(state.cfg.latitude) + 0.00012;
     const lng = Number(state.cfg.longitude) + 0.00008;
     const dist = Math.round(calcDistanceMeters(lat, lng, state.cfg.latitude, state.cfg.longitude));
@@ -841,7 +886,6 @@
     ctx.drawImage(sourceEl, 0, 0, cw, ch);
     ctx.restore();
 
-    // Watermark bawah gelap semi-transparan
     const barH = 54;
     ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.fillRect(0, ch - barH, cw, barH);
@@ -852,7 +896,7 @@
     ctx.fillStyle = '#cbd5e1';
     const distText = state.portal.distance !== null ? ` • Jarak ${state.portal.distance} m` : '';
     const coordText = state.portal.lat !== null ? ` • ${state.portal.lat.toFixed(4)},${state.portal.lng.toFixed(4)}` : '';
-    ctx.fillText(`${formatIndoDate(state.portal.tanggal, true)} ${nowTimeWIB()} WIB${distText}${coordText}`, 12, ch - 12);
+    ctx.fillText(`${formatIndoDate(todayISO(), true)} ${nowTimeWIB()} WIB${distText}${coordText}`, 12, ch - 12);
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
     state.portal.selfieDataUrl = dataUrl;
@@ -889,21 +933,22 @@
   }
 
   function updatePortalGuard() {
-    const tgl = state.portal.tanggal;
-    const thuOk = isThursday(tgl) || !state.cfg.wajibKamis;
+    const today = todayISO();
+    state.portal.tanggal = today;
+    const elig = checkMemberAttendanceEligibility(today);
     const insideGeo = state.portal.distance !== null && state.portal.distance <= state.cfg.radiusMax;
     const hasSelfie = Boolean(state.portal.selfieDataUrl);
 
     const hadirBtn = document.querySelector('[data-portal-status="Hadir"]');
     if (hadirBtn) {
       hadirBtn.textContent = `Hadir (Wajib ≤ ${state.cfg.radiusMax}m & Selfie)`;
-      hadirBtn.disabled = !thuOk;
+      hadirBtn.disabled = !elig.allowed;
     }
 
     const note = $('portalGuardNote');
     const submitBtn = $('btnSubmitPortalAbsensi');
-    if (!thuOk) {
-      note.textContent = 'Absensi hanya dapat dikirim pada hari Kamis.';
+    if (!elig.allowed) {
+      note.textContent = elig.reason;
       submitBtn.disabled = true;
       return;
     }
@@ -917,16 +962,23 @@
         submitBtn.disabled = true;
         return;
       }
-      note.textContent = 'Siap kirim absensi Hadir!';
+      note.textContent = 'Siap kirim absensi Hadir untuk hari ini!';
       submitBtn.disabled = false;
     } else {
-      note.textContent = `Status ${state.portal.status} dapat dikirim dari luar area dengan keterangan.`;
+      note.textContent = `Status ${state.portal.status} dapat dikirim untuk hari ini dengan keterangan.`;
       submitBtn.disabled = false;
     }
   }
 
   async function submitPortalAbsensi() {
-    const tgl = state.portal.tanggal;
+    const today = todayISO();
+    const elig = checkMemberAttendanceEligibility(today);
+    if (!elig.allowed) {
+      toast(elig.reason, 'warn');
+      updatePortalGuard();
+      return;
+    }
+
     const status = state.portal.status;
     const ket = $('portalKeterangan').value.trim();
 
@@ -945,7 +997,7 @@
         action: 'submitSelfieAbsensi',
         nama: state.auth.nama,
         pin: state.auth.pin,
-        tanggal: tgl,
+        tanggal: today,
         status,
         keterangan: ket,
         lat: state.portal.lat,
@@ -960,7 +1012,7 @@
         toast(res.message || 'Absensi berhasil dikirim ke Google Sheets!', 'success');
       } else {
         const rec = {
-          tanggal: tgl,
+          tanggal: today,
           nama: state.auth.nama,
           status,
           keterangan: ket,
@@ -971,7 +1023,7 @@
           metode: state.portal.selfieDataUrl ? 'Selfie+GPS' : 'Mandiri',
         };
         const kept = state.data.absensi.filter(
-          (r) => !(r.tanggal === tgl && r.nama.toLowerCase() === state.auth.nama.toLowerCase())
+          (r) => !(r.tanggal === today && r.nama.toLowerCase() === state.auth.nama.toLowerCase())
         );
         kept.push(rec);
         state.data.absensi = kept;
@@ -1655,9 +1707,9 @@
 
   /* ===================== PENGATURAN & GEOFENCING ===================== */
   function renderSetupView() {
-    $('cfgWebhookUrl').value = state.cfg.webhookUrl || '';
+    $('cfgWebhookUrl').value = state.cfg.webhookUrl || DEFAULT_WEBHOOK_URL;
     $('cfgSheetUrl').value = state.cfg.sheetUrl || DEFAULT_SHEET_URL;
-    $('cfgAppTitle').value = state.cfg.appTitle || 'SAVOCS';
+    $('cfgAppTitle').value = state.cfg.appTitle || 'SAVOCS SMADA DEPOK';
     $('cfgVenueName').value = state.cfg.namaLokasi || 'Lapangan Utama Sekolah';
     $('cfgLat').value = state.cfg.latitude;
     $('cfgLng').value = state.cfg.longitude;
@@ -1669,7 +1721,6 @@
 
   /* ===================== EVENTS ===================== */
   function bindEvents() {
-    // Login tabs
     document.querySelectorAll('.login-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const target = tab.dataset.loginTab;
@@ -1683,7 +1734,6 @@
     $('btnMemberLogout').addEventListener('click', logout);
     $('btnAdminLogout').addEventListener('click', logout);
 
-    // Member Portal
     $('portalTanggal').addEventListener('change', updatePortalSessionCard);
     $('btnGetLocation').addEventListener('click', captureDeviceLocation);
     $('btnSimulateGps').addEventListener('click', simulateInsideLocation);
@@ -1703,7 +1753,6 @@
     });
     $('btnSubmitPortalAbsensi').addEventListener('click', submitPortalAbsensi);
 
-    // Admin Sidebar & Topbar
     document.querySelectorAll('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
     $('btnQuickSetup').addEventListener('click', () => switchView('setup'));
     $('btnOpenSidebar').addEventListener('click', () => { $('sidebar').classList.add('open'); $('sidebarBackdrop').classList.add('open'); });
@@ -1714,7 +1763,6 @@
       window.open(url, '_blank', 'noopener');
     });
 
-    // Dashboard filters
     document.querySelectorAll('#periodPresets .chip').forEach((chip) => chip.addEventListener('click', () => applyPeriodPreset(chip.dataset.preset)));
     const onRange = () => {
       state.filter.start = $('filterStart').value; state.filter.end = $('filterEnd').value; state.filter.preset = 'custom';
@@ -1734,14 +1782,12 @@
     document.querySelectorAll('#exportDropdown [data-export]').forEach((b) => b.addEventListener('click', () => handleExport(b.dataset.export)));
     document.addEventListener('click', () => $('exportDropdown').classList.add('hidden'));
 
-    // Program
     $('progTanggal').addEventListener('change', () => { validateProgramDate(); renderQuickThursdayChips(); });
     $('programForm').addEventListener('submit', saveProgram);
     $('btnCancelEditProgram').addEventListener('click', resetProgramForm);
     $('programSearch').addEventListener('input', renderProgramView);
     $('programMonthFilter').addEventListener('change', renderProgramView);
 
-    // Absensi Admin
     $('absSessionSelect').addEventListener('change', (e) => { if (e.target.value) { loadAbsensiDraftForDate(e.target.value, true); renderAbsensiView(); } });
     $('absTanggal').addEventListener('change', (e) => { if (e.target.value) { loadAbsensiDraftForDate(e.target.value, true); renderAbsensiView(); } });
     $('absSearch').addEventListener('input', (e) => { state.absDraft.search = e.target.value; renderAbsensiView(); });
@@ -1757,7 +1803,6 @@
     $('btnSaveAbsensi').addEventListener('click', saveAbsensiBatch);
     $('btnSaveAbsensiBottom').addEventListener('click', saveAbsensiBatch);
 
-    // Anggota
     $('anggotaForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const nama = $('anggotaNama').value.trim(); const kelas = $('anggotaKelas').value.trim(); const pin = $('anggotaPin').value.trim() || '1234';
@@ -1780,7 +1825,6 @@
     });
     $('anggotaSearch').addEventListener('input', renderAnggotaView);
 
-    // Edit Anggota Modal
     const closeEdit = () => $('editAnggotaModal').classList.add('hidden');
     $('closeEditAnggota').addEventListener('click', closeEdit); $('cancelEditAnggota').addEventListener('click', closeEdit);
     $('editAnggotaModal').querySelector('.modal-backdrop').addEventListener('click', closeEdit);
@@ -1797,22 +1841,21 @@
       try { await persistAnggota('Data & PIN anggota diperbarui'); } catch (err) { toast(err.message, 'error'); }
     });
 
-    // Selfie preview modal
     const closeSelfie = () => $('selfieModal').classList.add('hidden');
     $('closeSelfieModal').addEventListener('click', closeSelfie); $('btnCloseSelfieModal').addEventListener('click', closeSelfie);
     $('selfieModal').querySelector('.modal-backdrop').addEventListener('click', closeSelfie);
 
-    // Confirm modal
     $('confirmCancel').addEventListener('click', closeConfirm);
     $('confirmModal').querySelector('.modal-backdrop').addEventListener('click', closeConfirm);
     $('confirmOk').addEventListener('click', async () => { const cb = state.confirmCallback; closeConfirm(); if (cb) await cb(); });
 
-    // Settings
     $('settingsForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      state.cfg.webhookUrl = $('cfgWebhookUrl').value.trim();
-      state.cfg.sheetUrl = $('cfgSheetUrl').value.trim() || DEFAULT_SHEET_URL;
-      state.cfg.appTitle = $('cfgAppTitle').value.trim() || 'SAVOCS';
+      const wh = $('cfgWebhookUrl').value.trim();
+      state.cfg.webhookUrl = wh && wh.includes('/exec') ? wh : DEFAULT_WEBHOOK_URL;
+      const sh = $('cfgSheetUrl').value.trim();
+      state.cfg.sheetUrl = sh && sh.includes('/spreadsheets/') ? sh : DEFAULT_SHEET_URL;
+      state.cfg.appTitle = $('cfgAppTitle').value.trim() || 'SAVOCS SMADA DEPOK';
       saveConfig(); updateConnectionUI(); toast('Pengaturan webhook disimpan.', 'success');
     });
     $('geoSettingsForm').addEventListener('submit', async (e) => {
@@ -1846,12 +1889,16 @@
       );
     });
     $('btnTestConn').addEventListener('click', async () => {
-      state.cfg.webhookUrl = $('cfgWebhookUrl').value.trim(); saveConfig();
+      state.cfg.webhookUrl = $('cfgWebhookUrl').value.trim() || DEFAULT_WEBHOOK_URL; saveConfig();
       if (!state.cfg.webhookUrl) { toast('Masukkan URL Web App Apps Script terlebih dahulu.', 'warn'); return; }
       try {
         const res = await apiGet('ping');
         state.connected = true;
-        if (res.spreadsheetUrl) { state.cfg.sheetUrl = res.spreadsheetUrl; $('cfgSheetUrl').value = res.spreadsheetUrl; saveConfig(); }
+        if (res.spreadsheetUrl && res.spreadsheetUrl.includes('/spreadsheets/')) {
+          state.cfg.sheetUrl = res.spreadsheetUrl;
+          $('cfgSheetUrl').value = res.spreadsheetUrl;
+          saveConfig();
+        }
         updateConnectionUI();
         toast(`Terhubung ke "${res.spreadsheetName || 'Google Sheets'}"!`, 'success');
       } catch (err) { state.connected = false; updateConnectionUI(); toast(`Koneksi gagal: ${err.message}`, 'error'); }
