@@ -10,7 +10,7 @@
   const STORAGE_CFG_KEY = 'latihanKamis_cfg_v2';
   const STORAGE_AUTH_KEY = 'latihanKamis_auth_v2';
   const DEFAULT_SHEET_URL =
-    'https://docs.google.com/spreadsheets/d/1rGNbOUf3GG2ydS7vtgX4SeZIk_Z6yWGn75Wuj1-TiP4/edit?gid=688419561#gid=688419561';
+    'https://script.google.com/macros/s/AKfycbw88qwQIu_kOgMt0vqqpi15WmXPveAUOV6F-lkKEOdexFshWyL-chtl3E5KC1mUaYBV_w/exec';
   const DEFAULT_JAM = '15.00-17.00 WIB';
 
   const VIEW_META = {
@@ -77,7 +77,7 @@
       lng: null,
       accuracy: null,
       distance: null,
-      selfieData: '',
+      selfieDataUrl: '',
     },
     charts: { trend: null, composition: null, kelas: null },
     confirmCallback: null,
