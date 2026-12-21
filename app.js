@@ -29,12 +29,12 @@
       subtitle: 'Pilih sesi Kamis, kelola status massal & tinjau bukti GPS/selfie',
     },
     anggota: {
-      : 'Data Anggota & PIN',
-      sub: 'Kelola daftar nama, kelas, & PIN login anggota',
+      title: 'Data Anggota & PIN',
+      subtitle: 'Kelola daftar nama, kelas, & PIN login anggota',
     },
     setup: {
-      : 'Pengaturan & Sync',
-      sub: 'Webhook Google Sheets, titik GPS geofencing (50 m) & PIN admin',
+      title: 'Pengaturan & Sync',
+      subtitle: 'Webhook Google Sheets, titik GPS geofencing (50 m) & PIN admin',
     },
   };
 
@@ -203,7 +203,7 @@
     const defaults = {
       webhookUrl: DEFAULT_WEBHOOK_URL,
       sheetUrl: DEFAULT_SHEET_URL,
-      app: 'SAVOCS SMADA DEPOK 26/27',
+      appTitle: 'SAVOCS SMADA DEPOK 26/27',
       namaLokasi: 'Lapangan Utama Sekolah',
       latitude: -6.393731,
       longitude: 106.849388,
@@ -1709,7 +1709,7 @@
   function renderSetupView() {
     $('cfgWebhookUrl').value = state.cfg.webhookUrl || DEFAULT_WEBHOOK_URL;
     $('cfgSheetUrl').value = state.cfg.sheetUrl || DEFAULT_SHEET_URL;
-    $('cfgAppTitle').value = state.cfg.appTitle || 'SAVOCS SMADA DEPOK';
+    $('cfgAppTitle').value = state.cfg.appTitle || 'SAVOCS SMADA DEPOK 26/27';
     $('cfgVenueName').value = state.cfg.namaLokasi || 'Lapangan Utama Sekolah';
     $('cfgLat').value = state.cfg.latitude;
     $('cfgLng').value = state.cfg.longitude;
@@ -1855,7 +1855,7 @@
       state.cfg.webhookUrl = wh && wh.includes('/exec') ? wh : DEFAULT_WEBHOOK_URL;
       const sh = $('cfgSheetUrl').value.trim();
       state.cfg.sheetUrl = sh && sh.includes('/spreadsheets/') ? sh : DEFAULT_SHEET_URL;
-      state.cfg.appTitle = $('cfgAppTitle').value.trim() || 'SAVOCS SMADA DEPOK';
+      state.cfg.appTitle = $('cfgAppTitle').value.trim() || 'SAVOCS SMADA DEPOK 26/27';
       saveConfig(); updateConnectionUI(); toast('Pengaturan webhook disimpan.', 'success');
     });
     $('geoSettingsForm').addEventListener('submit', async (e) => {
